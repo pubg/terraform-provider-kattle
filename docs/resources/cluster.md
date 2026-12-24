@@ -3,12 +3,12 @@
 page_title: "kattle_cluster Resource - terraform-provider-kattle"
 subcategory: ""
 description: |-
-  A kattle Cluster. Applying it waits until kattle has run the Airdrop Stack of the current spec. With the provider's plan_preview, terraform plan shows the Airdrop plan of each layer in layer_plans.
+  A Kattle Cluster. Applying it requests a Preview, submits it as a Change, and waits for the approvals that the ApprovalPolicies require, the Airdrop Apply and the Probe. Destroying it prepares the deletion, waits for the required approvals and then runs the reviewed Destroy Plan. With the provider's plan_preview, terraform plan shows the Airdrop plan of each layer in layer_plans.
 ---
 
 # kattle_cluster (Resource)
 
-A kattle `Cluster`. Applying it waits until kattle has run the Airdrop `Stack` of the current spec. With the provider's `plan_preview`, `terraform plan` shows the Airdrop plan of each layer in `layer_plans`.
+A Kattle Cluster. Applying it requests a Preview, submits it as a Change, and waits for the approvals that the ApprovalPolicies require, the Airdrop Apply and the Probe. Destroying it prepares the deletion, waits for the required approvals and then runs the reviewed Destroy Plan. With the provider's `plan_preview`, `terraform plan` shows the Airdrop plan of each layer in `layer_plans`.
 
 ## Example Usage
 
@@ -20,21 +20,33 @@ resource "kattle_cluster" "this" {
     labels    = { team = "devops" }
   }
 
-  # The stack module renders the Cluster with spec.layers.
-  manifest = jsonencode(module.stack.manifest)
+  # Kattle renders the stack module at versionPolicy.ref with these variables.
+  manifest = jsonencode({
+    spec = {
+      stack = {
+        module = {
+          address = "git::https://git.projectbro.com/Devops/terraform/terraform-module/k8s-modules.git"
+          path    = "stacks/gameshard-eks"
+        }
+        versionPolicy = { ref = "gameshard-eks-v3.0.0" }
+        variables     = { cluster_name = "gsm-dev-apne2-1" }
+      }
+    }
+  })
 
+  # The wait for approvals counts. The default is 4h.
   timeouts {
-    create = "2h"
-    update = "2h"
-    delete = "2h"
+    create = "8h"
+    update = "8h"
+    delete = "8h"
   }
 
   lifecycle {
-    # A failed run or a wait timeout is a warning and keeps the Cluster in the state.
+    # A rejected approval, a failed run or a wait timeout is a warning and keeps the Cluster in the state.
     # This postcondition fails the apply, and every later plan until a run of the current spec succeeds.
     postcondition {
       condition     = self.succeeded
-      error_message = "kattle Cluster ${self.id} did not apply the current spec. See the warning above, fix the cause and run it again from kattle."
+      error_message = "kattle Cluster ${self.id} did not apply the current spec. See the warning above, fix the cause and retry the Change from Kattle."
     }
   }
 }
@@ -49,7 +61,7 @@ output "layer_plans" {
 
 ### Required
 
-- `manifest` (String) JSON of the Cluster that the stack module renders, such as `jsonencode(module.stack.manifest)`. It has `spec` and may have `apiVersion` and `kind`, but not `metadata`.
+- `manifest` (String) JSON of the Cluster declaration. It has `spec` and may have `apiVersion` and `kind`, but not `metadata`. `spec` is the `ClusterSpec` of the Kattle API: `stack` selects a stack module that Kattle renders, and `layers` lists the layers directly.
 
 ### Optional
 
@@ -59,9 +71,9 @@ output "layer_plans" {
 ### Read-Only
 
 - `id` (String) `<namespace>/<name>`.
-- `layer_plans` (Attributes List) Airdrop plan of each layer for the planned spec. Filled in only when the provider's `plan_preview` is on and the spec changes. `add`, `change` and `destroy` are null until Airdrop reports a plan summary for the layer. (see [below for nested schema](#nestedatt--layer_plans))
-- `stack_job` (String) Name of the last Airdrop StackJob that kattle reported for the Cluster.
-- `succeeded` (Boolean) Whether kattle applied the current spec: `status.observedGeneration` equals `metadata.generation` and `StackSucceeded` is `True`. After the Cluster is written, a failed run or a wait timeout does not fail the apply. The provider sets this to `false` and reports a warning, so the resource is not tainted and the next apply does not replace the Cluster. Add `lifecycle { postcondition { condition = self.succeeded } }` to fail the apply, and every later plan until a run succeeds.
+- `layer_plans` (Attributes List) Airdrop plan of each layer for the planned spec. Filled in only when the provider's `plan_preview` is on and the spec changes. `add`, `change` and `destroy` are null for a deferred layer, which is planned when the layers it depends on exist. (see [below for nested schema](#nestedatt--layer_plans))
+- `stack_job` (String) Name of the Airdrop StackJob that last applied the Cluster.
+- `succeeded` (Boolean) Whether the current spec was applied and passed its Probe. After the Change is accepted, a rejected approval, a failed run or a wait timeout does not fail the apply. The provider sets this to `false` and reports a warning, so the resource is not tainted and the next apply does not replace the Cluster. Add `lifecycle { postcondition { condition = self.succeeded } }` to fail the apply, and every later plan until a run succeeds.
 - `uid` (String) UID of the Cluster.
 
 <a id="nestedblock--metadata"></a>
@@ -75,13 +87,7 @@ Required:
 Optional:
 
 - `annotations` (Map of String) Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. Annotations that others add are left alone and are not read back.
-- `labels` (Map of String) Labels are key value pairs that may be used to scope and select individual resources. The provider also sets `kattle.pubg.io/managed-by=terraform`. Labels that others add are left alone and are not read back.
-
-Read-Only:
-
-- `creation_timestamp` (String) CreationTimestamp is a timestamp representing the server time when this object was created.
-- `resource_version` (String) ResourceVersion is an opaque value that changes on every update to a resource.
-- `update_timestamp` (String) UpdateTimestamp is a timestamp representing the server time when this object was last updated.
+- `labels` (Map of String) Labels are key value pairs that may be used to scope and select individual resources. Labels that others add are left alone and are not read back.
 
 
 <a id="nestedblock--timeouts"></a>
@@ -99,15 +105,12 @@ Optional:
 
 Read-Only:
 
-- `action` (String) What Airdrop does to the layer's Crate: create, update or destroy.
 - `add` (Number) Resources to add.
 - `change` (Number) Resources to change.
+- `deferred` (Boolean) Whether the layer was not planned because a layer it depends on does not exist yet.
 - `destroy` (Number) Resources to destroy.
-- `message` (String) Message that Airdrop reported for the layer.
 - `name` (String) Name of the layer.
-- `phase` (String) Phase of the layer in the plan run, such as Succeeded, Failed or Deferred.
 - `plan_text` (String) Output of `terraform show -no-color` for the layer's plan, when Airdrop kept it.
-- `reason` (String) Why the layer has its phase, such as PrecedingCrateMissing for a deferred layer.
 
 ## Import
 

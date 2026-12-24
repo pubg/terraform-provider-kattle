@@ -1,2 +1,2 @@
 ## Changelog   
-* 200a7960c77fbb4e467fd7fdfa6faa17ef602d1f feat: [PDO-1311] 실패 warning에 layer별 Terraform error를 보여 줌 (!5)
+* 4179e181f31f34e12d0dda892053468380b594e0 feat!: [PDO-1442] kattle_cluster를 Kattle M2 API로 전환 (!10)
