@@ -73,7 +73,7 @@ output "layer_plans" {
 - `id` (String) `<namespace>/<name>`.
 - `layer_plans` (Attributes List) Airdrop plan of each layer for the planned spec. Filled in only when the provider's `plan_preview` is on and the spec changes. `add`, `change` and `destroy` are null for a deferred layer, which is planned when the layers it depends on exist. (see [below for nested schema](#nestedatt--layer_plans))
 - `stack_job` (String) Name of the Airdrop StackJob that last applied the Cluster.
-- `succeeded` (Boolean) Whether the current spec was applied and passed its Probe. After the Change is accepted, a rejected approval, a failed run or a wait timeout does not fail the apply. The provider sets this to `false` and reports a warning, so the resource is not tainted and the next apply does not replace the Cluster. Add `lifecycle { postcondition { condition = self.succeeded } }` to fail the apply, and every later plan until a run succeeds.
+- `succeeded` (Boolean) Whether the Change for the current spec succeeded in Kattle: it was applied, and its Probe passed, is turned off in the spec, or failed and was bypassed by an approval. After the Change is accepted, a rejected approval, a failed run or a wait timeout does not fail the apply. The provider sets this to `false` and reports a warning, so the resource is not tainted and the next apply does not replace the Cluster. Add `lifecycle { postcondition { condition = self.succeeded } }` to fail the apply, and every later plan until a run succeeds.
 - `uid` (String) UID of the Cluster.
 
 <a id="nestedblock--metadata"></a>
