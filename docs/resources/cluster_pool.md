@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   A Kattle ClusterPool, a set of test Clusters that Kattle keeps ready for TestRuns.
   ~> Applying it creates real Clusters. Kattle creates spec.replicas Clusters named <namePrefix><ordinal> from spec.template in the background, so the apply returns before they are ready. Changing the template re-applies the idle members, and lowering replicas destroys the members above the new size.
-  ~> Destroying it destroys every member Cluster. The provider sets replicas to 0, waits until Kattle has destroyed all members, and then deletes the ClusterPool. A member that a TestRun has leased is destroyed after the run releases it. Without autoApproveDestroy each Destroy waits for approval in Kattle. When the wait times out the ClusterPool stays at 0 replicas and in the state, and the next destroy continues. If someone raises replicas again in the meantime, the destroy stops with an error and leaves the ClusterPool.
+  ~> Destroying it destroys every member Cluster. The provider sets replicas to 0, waits until Kattle has destroyed all members, and then deletes the ClusterPool. A member that a TestRun has leased is destroyed after the run releases it. Without autoApproveDestroy each Destroy waits for approval in Kattle. When the wait times out the ClusterPool stays at 0 replicas and in the state, and the next destroy continues. If someone raises replicas again in the meantime, the destroy stops with an error and leaves the ClusterPool. Before anything else it checks that no ClusterPoolAutoscaler refers to the ClusterPool, and stops if one does or if it cannot check. The provider's identity needs list on ClusterPoolAutoscalers for that, also when the ClusterPool is empty.
 ---
 
 # kattle_cluster_pool (Resource)
@@ -14,7 +14,7 @@ A Kattle ClusterPool, a set of test Clusters that Kattle keeps ready for TestRun
 
 ~> Applying it creates real Clusters. Kattle creates `spec.replicas` Clusters named `<namePrefix><ordinal>` from `spec.template` in the background, so the apply returns before they are ready. Changing the template re-applies the idle members, and lowering `replicas` destroys the members above the new size.
 
-~> Destroying it destroys every member Cluster. The provider sets `replicas` to 0, waits until Kattle has destroyed all members, and then deletes the ClusterPool. A member that a TestRun has leased is destroyed after the run releases it. Without `autoApproveDestroy` each Destroy waits for approval in Kattle. When the wait times out the ClusterPool stays at 0 replicas and in the state, and the next destroy continues. If someone raises `replicas` again in the meantime, the destroy stops with an error and leaves the ClusterPool.
+~> Destroying it destroys every member Cluster. The provider sets `replicas` to 0, waits until Kattle has destroyed all members, and then deletes the ClusterPool. A member that a TestRun has leased is destroyed after the run releases it. Without `autoApproveDestroy` each Destroy waits for approval in Kattle. When the wait times out the ClusterPool stays at 0 replicas and in the state, and the next destroy continues. If someone raises `replicas` again in the meantime, the destroy stops with an error and leaves the ClusterPool. Before anything else it checks that no ClusterPoolAutoscaler refers to the ClusterPool, and stops if one does or if it cannot check. The provider's identity needs `list` on ClusterPoolAutoscalers for that, also when the ClusterPool is empty.
 
 ## Example Usage
 
